@@ -13,7 +13,7 @@ UP=$DIR/up-$TAG NEW=$DIR/new-$TAG
 [ -d "$UP" ] || git clone -q --depth 1 --branch "$TAG" --recurse-submodules --shallow-submodules https://github.com/rustdesk/rustdesk.git "$UP"
 rm -rf "$NEW" && mkdir "$NEW"
 (cd "$UP" && git ls-files --recurse-submodules -z | tar --null -cf - -T -) | tar -xf - -C "$NEW"
-rm -f "$NEW/.gitmodules" "$NEW/CLAUDE.md"
+rm -f "$NEW/.gitmodules" "$NEW/CLAUDE.md" "$NEW/res/rustdesk-server-pro-ar.svg"   # that svg: upstream ad image, git-ignored here (*svg)
 for w in ci clear-cache fdroid flutter-ci flutter-nightly flutter-tag playground pr-evidence-check update-webpki-roots; do
   rm -f "$NEW/.github/workflows/$w.yml"
 done

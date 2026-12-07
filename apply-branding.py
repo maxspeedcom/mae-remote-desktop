@@ -102,7 +102,7 @@ EDITS = [
 // Because the url is always `https://api.rustdesk.com/version/latest`.''',
      '''// MAE Remote update notice. Bump MAE_BUILD for every release and keep
 // https://remote.maesuaisystem.com/version.json ({"build": N, "version": "<upstream version>-N"}) in step.
-pub const MAE_BUILD: u64 = 12;
+pub const MAE_BUILD: u64 = 13;
 const MAE_VERSION_URL: &str = "https://remote.maesuaisystem.com/version.json";
 
 fn mae_check_update() {
@@ -590,6 +590,101 @@ AUTOUPDATE_EDITS = [
 ]
 
 # ลิงก์ที่มีหลายจุดในไฟล์เดียว: แทนทุกจุด (ต้องเจออย่างน้อย 1)
+# r13: closing the window hides the program to the tray icon next to the clock, also for the exe opened straight
+# from the download (no service); right-click > Exit ends the program. Applied after the lists above.
+TRAY_EDITS = [
+    ('src/core_main.rs',
+     """        #[cfg(target_os = "windows")]
+        let should_check_start_tray = crate::platform::is_self_service_running()
+            && crate::platform::is_cur_exe_the_installed();
+""",
+     """        // MAE: the tray icon also runs for the program opened straight from the download (no service),
+        // so closing the window always leaves the icon next to the clock (Open / Exit).
+        #[cfg(target_os = "windows")]
+        let should_check_start_tray = true;
+"""),
+    ('src/tray.rs',
+     """    // The tray icon is only shown when the service is running, so we don't need to check
+    // the `stop-service` option here.
+    let quit_i = if !hide_stop_service {
+""",
+     """    // MAE: on Windows the tray also runs without the service (program opened from the download);
+    // "Stop service" is offered only while the installed service is running.
+    #[cfg(windows)]
+    let service_tray =
+        crate::platform::is_self_service_running() && crate::platform::is_cur_exe_the_installed();
+    #[cfg(not(windows))]
+    let service_tray = true;
+    let quit_i = if !hide_stop_service && service_tray {
+"""),
+    ('src/tray.rs',
+     """    } else {
+        tray_menu.append_items(&[&open_i]).ok();
+    }
+""",
+     """    } else {
+        tray_menu.append_items(&[&open_i]).ok();
+    }
+    // MAE: right-click > Exit ends the program (closing the window only hides it to this icon)
+    #[cfg(windows)]
+    let exit_i = MenuItem::new(translate("Exit".to_owned()), true, None);
+    #[cfg(windows)]
+    tray_menu.append(&exit_i).ok();
+"""),
+    ('src/tray.rs',
+     """    let tooltip = |count: usize| {
+        if count == 0 {
+""",
+     """    let tooltip = move |count: usize| {
+        if count == 0 && !service_tray {
+            "MAE Remote".to_owned()
+        } else if count == 0 {
+"""),
+    ('src/tray.rs',
+     """        if let Ok(event) = menu_channel.try_recv() {
+            if let Some(quit_i) = &quit_i {
+""",
+     """        if let Ok(event) = menu_channel.try_recv() {
+            #[cfg(windows)]
+            if event.id == exit_i.id() {
+                let _ = _tray_icon
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .map(|t| t.set_visible(false));
+                crate::platform::mae_quit_main_window_process();
+                *control_flow = ControlFlow::Exit;
+                return;
+            }
+            if let Some(quit_i) = &quit_i {
+"""),
+    ('src/platform/windows.rs',
+     """pub fn try_set_window_foreground(window: HWND) {
+""",
+     """/// MAE: tray "Exit". Closing the main window only hides it (tabbar_widget.dart onWindowClose), so end the
+/// process that owns it, found the way the runner finds it for single instance (class + title "MAE Remote").
+pub fn mae_quit_main_window_process() {
+    let class = wide_string(FLUTTER_RUNNER_WIN32_WINDOW_CLASS);
+    let title = wide_string("MAE Remote");
+    for _ in 0..10 {
+        let hwnd = unsafe { FindWindowW(class.as_ptr(), title.as_ptr()) };
+        if hwnd.is_null() {
+            return;
+        }
+        let mut pid: DWORD = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == 0 || pid == std::process::id() {
+            return;
+        }
+        allow_err!(nt_terminate_process(pid));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+}
+
+pub fn try_set_window_foreground(window: HWND) {
+"""),
+]
+
 EDITS_ALL = [
     ('libs/portable/src/main.rs', 'RuntimeBroker_rustdesk.exe', 'RuntimeBroker_maeremote.exe'),
     ('flutter/lib/desktop/pages/desktop_setting_page.dart', 'https://rustdesk.com/privacy.html', f'{SITE}/privacy.html'),
@@ -679,7 +774,7 @@ def write_icons(root):
 def main():
     root = pathlib.Path(sys.argv[1]).resolve()
     print('text edits:')
-    for rel, old, new in EDITS + TRAFFIC_EDITS + FIT_EDITS + INSTALL_EDITS + NAME_EDITS + OSS_EDITS + WORKFLOW_EDITS + AUTOUPDATE_EDITS:
+    for rel, old, new in EDITS + TRAFFIC_EDITS + FIT_EDITS + INSTALL_EDITS + NAME_EDITS + OSS_EDITS + WORKFLOW_EDITS + AUTOUPDATE_EDITS + TRAY_EDITS:
         edit(root, rel, old, new)
     for rel, old, new in EDITS_ALL:
         edit(root, rel, old, new, all_=True)

@@ -67,9 +67,14 @@ fn make_tray() -> hbb_common::ResultType<()> {
     let hide_stop_service = crate::ui_interface::get_builtin_option(
         keys::OPTION_HIDE_STOP_SERVICE,
     ) == "Y";
-    // The tray icon is only shown when the service is running, so we don't need to check
-    // the `stop-service` option here.
-    let quit_i = if !hide_stop_service {
+    // MAE: on Windows the tray also runs without the service (program opened from the download);
+    // "Stop service" is offered only while the installed service is running.
+    #[cfg(windows)]
+    let service_tray =
+        crate::platform::is_self_service_running() && crate::platform::is_cur_exe_the_installed();
+    #[cfg(not(windows))]
+    let service_tray = true;
+    let quit_i = if !hide_stop_service && service_tray {
         Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
     } else {
         None
@@ -80,8 +85,15 @@ fn make_tray() -> hbb_common::ResultType<()> {
     } else {
         tray_menu.append_items(&[&open_i]).ok();
     }
-    let tooltip = |count: usize| {
-        if count == 0 {
+    // MAE: right-click > Exit ends the program (closing the window only hides it to this icon)
+    #[cfg(windows)]
+    let exit_i = MenuItem::new(translate("Exit".to_owned()), true, None);
+    #[cfg(windows)]
+    tray_menu.append(&exit_i).ok();
+    let tooltip = move |count: usize| {
+        if count == 0 && !service_tray {
+            "MAE Remote".to_owned()
+        } else if count == 0 {
             format!(
                 "{} {}",
                 "MAE Remote",
@@ -188,6 +200,17 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
 
         if let Ok(event) = menu_channel.try_recv() {
+            #[cfg(windows)]
+            if event.id == exit_i.id() {
+                let _ = _tray_icon
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .map(|t| t.set_visible(false));
+                crate::platform::mae_quit_main_window_process();
+                *control_flow = ControlFlow::Exit;
+                return;
+            }
             if let Some(quit_i) = &quit_i {
                 if event.id == quit_i.id() {
                     /* failed in windows, seems no permission to check system process

@@ -4487,6 +4487,26 @@ fn nt_terminate_process(process_id: DWORD) -> ResultType<()> {
     }
 }
 
+/// MAE: tray "Exit". Closing the main window only hides it (tabbar_widget.dart onWindowClose), so end the
+/// process that owns it, found the way the runner finds it for single instance (class + title "MAE Remote").
+pub fn mae_quit_main_window_process() {
+    let class = wide_string(FLUTTER_RUNNER_WIN32_WINDOW_CLASS);
+    let title = wide_string("MAE Remote");
+    for _ in 0..10 {
+        let hwnd = unsafe { FindWindowW(class.as_ptr(), title.as_ptr()) };
+        if hwnd.is_null() {
+            return;
+        }
+        let mut pid: DWORD = 0;
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == 0 || pid == std::process::id() {
+            return;
+        }
+        allow_err!(nt_terminate_process(pid));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
+}
+
 pub fn try_set_window_foreground(window: HWND) {
     let env_key = SET_FOREGROUND_WINDOW;
     if let Ok(value) = std::env::var(env_key) {
