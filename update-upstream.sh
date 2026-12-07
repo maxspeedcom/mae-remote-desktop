@@ -14,7 +14,7 @@ UP=$DIR/up-$TAG NEW=$DIR/new-$TAG
 rm -rf "$NEW" && mkdir "$NEW"
 (cd "$UP" && git ls-files --recurse-submodules -z | tar --null -cf - -T -) | tar -xf - -C "$NEW"
 rm -f "$NEW/.gitmodules" "$NEW/CLAUDE.md"
-for w in ci clear-cache fdroid flutter-ci flutter-nightly flutter-tag playground update-webpki-roots; do
+for w in ci clear-cache fdroid flutter-ci flutter-nightly flutter-tag playground pr-evidence-check update-webpki-roots; do
   rm -f "$NEW/.github/workflows/$w.yml"
 done
 python3 "$DIR/apply-branding.py" "$NEW" > "$NEW.apply.log" || { tail -3 "$NEW.apply.log"; exit 1; }

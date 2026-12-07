@@ -387,7 +387,10 @@ class _DesktopTabState extends State<DesktopTab>
   @override
   void onWindowMinimize() {
     stateGlobal.setMinimized(true);
-    stateGlobal.setMaximized(false);
+    // GTK preserves maximization and may restore without a maximize event.
+    if (!isLinux) {
+      stateGlobal.setMaximized(false);
+    }
     super.onWindowMinimize();
   }
 
@@ -650,9 +653,9 @@ class _DesktopTabState extends State<DesktopTab>
                         ),
                         Offstage(
                             offstage: !showTitle,
-                            child: const Text(
-                              "MAE Remote Desktop",
-                              style: TextStyle(fontSize: 13),
+                            child: Text(
+                              "MAE Remote Desktop ${bind.mainGetCommonSync(key: 'mae-version')}",
+                              style: const TextStyle(fontSize: 13),
                             ).marginOnly(left: 2))
                       ]).marginOnly(
                         left: 5,

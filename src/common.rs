@@ -120,7 +120,16 @@ impl Drop for SimpleCallOnReturn {
     }
 }
 
+/// `sodium_init()` chooses libsodium's implementations, so it runs before anything else uses the
+/// library: a later call swaps Poly1305 under a computation another thread is in the middle of.
+pub fn init_sodium() {
+    if hbb_common::sodiumoxide::init().is_err() {
+        log::error!("Failed to initialize libsodium");
+    }
+}
+
 pub fn global_init() -> bool {
+    init_sodium();
     #[cfg(all(target_os = "linux", feature = "drm"))]
     crate::platform::linux::dispatch_wayland_display_probe();
     #[cfg(target_os = "linux")]
@@ -1176,7 +1185,7 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 
 // MAE Remote update notice. Bump MAE_BUILD for every release and keep
 // https://remote.maesuaisystem.com/version.json ({"build": N, "version": "<upstream version>-N"}) in step.
-pub const MAE_BUILD: u64 = 11;
+pub const MAE_BUILD: u64 = 12;
 const MAE_VERSION_URL: &str = "https://remote.maesuaisystem.com/version.json";
 
 fn mae_check_update() {

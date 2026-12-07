@@ -1,9 +1,9 @@
 # MAE Remote Desktop
 
-MAE Remote Desktop is a modified version of an open-source remote desktop program, version 1.5.3,
+MAE Remote Desktop is a modified version of an open-source remote desktop program, version 1.5.4,
 distributed under the same license (GNU AGPL-3.0, see `LICENCE`).
 
-## Changes from the upstream 1.5.3 source
+## Changes from the upstream 1.5.4 source
 
 - App name `MAERemote`, organisation `com.maesuaisystem`.
 - Default rendezvous/relay server `rd.maesuaisystem.com` with its public key.
@@ -31,3 +31,4 @@ All changes are applied by `apply-branding.py`; source for every released build 
 - Build 10 is based on upstream 1.5.3 (security fixes for the Windows installer and service IPC, relay address binding, blocked sensitive options in strategy updates, download path validation). The release shows as 1.5.3-10. The whole tree is produced by `update-upstream.sh 1.5.3`; the reusable workflows get neutral display names (`WORKFLOW_EDITS`).
 - Build 10 uses a new rendezvous/relay server key (the previous key was rotated on 2026-11-12). Builds 9 and older cannot connect to the server any more and must be updated.
 - Build 11: automatic updates. The installed program checks version.json once a day, downloads the release it names from this repository's GitHub releases with `mae-update.json` + `.sig`, verifies the signature with the MAE update key (the upstream key is not trusted) and the installer's SHA-256 and size, and runs the installer with `--update` while no session is active. Auto update is on by default (Settings > General). The metadata is written by `sign-update.py` at release time; the upstream custom-client staging folder is not used.
+- Build 12 is based on upstream 1.5.4 (fixes include Windows clipboard and privacy-mode crash recovery, close-reason delivery, a missing-service install tip on Windows, rustls 0.23.46). The release shows as 1.5.4-12, also in the main window title bar next to the name ("MAE Remote Desktop 1.5.4-12"). In 1.5.4 a connection borrows its stream, so `CountedStream` holds `&mut Stream`; the traffic report is unchanged. The upstream pull-request workflow `pr-evidence-check.yml` is removed like the other upstream CI workflows.

@@ -81,8 +81,9 @@ EDITS = [
     ('flutter/lib/common.dart', 'static const Color button = Color(0xFF2C8CFF);',
      'static const Color button = Color(0xFF4C3BFF);'),
     ('flutter/lib/desktop/pages/desktop_home_page.dart', 'https://rustdesk.com/download', f'{SITE}/#download'),
-    ('flutter/lib/desktop/widgets/tabbar_widget.dart', '"RustDesk",\n                              style: TextStyle(fontSize: 13),',
-     '"MAE Remote Desktop",\n                              style: TextStyle(fontSize: 13),'),
+    # title bar: name + release (e.g. "MAE Remote Desktop 1.5.4-12"), so the version shows without opening About
+    ('flutter/lib/desktop/widgets/tabbar_widget.dart', 'child: const Text(\n                              "RustDesk",\n                              style: TextStyle(fontSize: 13),',
+     'child: Text(\n                              "MAE Remote Desktop ${bind.mainGetCommonSync(key: \'mae-version\')}",\n                              style: const TextStyle(fontSize: 13),'),
     # ระบบแจ้งอัปเดตของ MAE: โปรแกรมอ่าน https://remote.maesuaisystem.com/version.json ตอนเปิด
     # ถ้า build ในไฟล์ > MAE_BUILD จะขึ้นการ์ด "มี MAE Remote เวอร์ชันใหม่" + ปุ่มดาวน์โหลด (เปิดหน้าเว็บ)
     # เพิ่ม MAE_BUILD ทุกครั้งที่ปล่อยรุ่นใหม่ แล้วแก้ site/version.json ให้ตรง
@@ -101,7 +102,7 @@ EDITS = [
 // Because the url is always `https://api.rustdesk.com/version/latest`.''',
      '''// MAE Remote update notice. Bump MAE_BUILD for every release and keep
 // https://remote.maesuaisystem.com/version.json ({"build": N, "version": "<upstream version>-N"}) in step.
-pub const MAE_BUILD: u64 = 11;
+pub const MAE_BUILD: u64 = 12;
 const MAE_VERSION_URL: &str = "https://remote.maesuaisystem.com/version.json";
 
 fn mae_check_update() {
@@ -149,8 +150,7 @@ async fn mae_do_check_update() -> hbb_common::ResultType<()> {
       platformFFI.registerEventHandler(
           kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,'''),
     ('flutter/lib/desktop/pages/desktop_home_page.dart',
-     '''  Widget buildHelpCards(String updateUrl) {
-    if (!bind.isCustomClient() &&''',
+     '''  Widget buildHelpCards(String updateUrl) {\n''',
      '''  Widget buildHelpCards(String updateUrl) {
     if (bind.isCustomClient() && updateUrl.isNotEmpty && !isCardClosed) {
       final ver = Uri.tryParse(updateUrl)?.queryParameters['update'] ?? '';
@@ -160,8 +160,7 @@ async fn mae_do_check_update() -> hbb_common::ResultType<()> {
           "Download", () async {
         await launchUrl(Uri.parse(updateUrl));
       }, closeButton: true);
-    }
-    if (!bind.isCustomClient() &&'''),
+    }\n'''),
     # ข้อมูลไฟล์ (Properties → Details) ของ exe หลักและ DLL ไม่ให้ขึ้นชื่อเดิม
     ('flutter/windows/runner/Runner.rc', 'VALUE "InternalName", "rustdesk" "\\0"', f'VALUE "InternalName", "{APP_NAME}" "\\0"'),
     ('flutter/windows/runner/Runner.rc', 'VALUE "OriginalFilename", "rustdesk.exe" "\\0"', f'VALUE "OriginalFilename", "{APP_NAME}.exe" "\\0"'),
@@ -212,34 +211,34 @@ async fn mae_do_check_update() -> hbb_common::ResultType<()> {
 # -> API เก็บต่อ session + ยอดรวม -> MAE Monitor วาดกราฟเรียลไทม์/ย้อนหลังได้ แม้ session ต่อตรง (direct)
 TRAFFIC_EDITS = [
     ('src/server/connection.rs',
-     """pub struct Connection {
+     """pub struct Connection<'a> {
     inner: ConnInner,
     display_idx: usize,
-    stream: super::Stream,
+    stream: &'a mut Stream,
     server: super::ServerPtrWeak,
 """,
      """/// MAE: the peer stream with byte counters for the traffic report (see `post_traffic`). The methods
 /// below shadow the `Stream` methods of the same name; everything else reaches the stream via Deref.
-struct CountedStream {
-    inner: super::Stream,
+struct CountedStream<'a> {
+    inner: &'a mut super::Stream,
     tx: u64,
     rx: u64,
 }
 
-impl std::ops::Deref for CountedStream {
+impl std::ops::Deref for CountedStream<'_> {
     type Target = super::Stream;
     fn deref(&self) -> &super::Stream {
-        &self.inner
+        &*self.inner
     }
 }
 
-impl std::ops::DerefMut for CountedStream {
+impl std::ops::DerefMut for CountedStream<'_> {
     fn deref_mut(&mut self) -> &mut super::Stream {
-        &mut self.inner
+        &mut *self.inner
     }
 }
 
-impl CountedStream {
+impl CountedStream<'_> {
     #[inline]
     async fn send(&mut self, msg: &impl hbb_common::protobuf::Message) -> ResultType<()> {
         self.tx += hbb_common::protobuf::Message::compute_size(msg) as u64;
@@ -268,10 +267,10 @@ impl CountedStream {
     }
 }
 
-pub struct Connection {
+pub struct Connection<'a> {
     inner: ConnInner,
     display_idx: usize,
-    stream: CountedStream,
+    stream: CountedStream<'a>,
     server: super::ServerPtrWeak,
     // MAE: totals in the last traffic report, when it was sent, and whether it is still on its way
     traffic_reported: (u64, u64),
@@ -291,8 +290,15 @@ pub struct Connection {
             traffic_busy: Arc::new(AtomicBool::new(false)),
 """),
     ('src/server/connection.rs',
-     "match fs::handle_read_jobs(&mut conn.read_jobs, &mut conn.stream).await {",
-     "match fs::handle_read_jobs_counted(&mut conn.read_jobs, &mut conn.stream.inner, &mut conn.stream.tx).await {"),
+     "match fs::handle_read_jobs(&mut conn.read_jobs, conn.stream).await {",
+     "match fs::handle_read_jobs_counted(&mut conn.read_jobs, &mut *conn.stream.inner, &mut conn.stream.tx).await {"),
+    # 1.5.4 passes / matches the borrowed stream directly; with CountedStream go through Deref
+    ('src/server/connection.rs',
+     "crate::port_forward_mux::cap_packet_size(self.stream);",
+     "crate::port_forward_mux::cap_packet_size(&mut self.stream);"),
+    ('src/server/connection.rs',
+     "&& matches!(self.stream, Stream::Tcp(_) | Stream::WebSocket(_));",
+     "&& matches!(*self.stream, Stream::Tcp(_) | Stream::WebSocket(_));"),
     ('src/server/connection.rs',
      """                    conn.file_remove_log_control.on_timer().drain(..).map(|x| conn.send_to_cm(x)).count();
 """,
