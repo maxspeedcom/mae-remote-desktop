@@ -1,9 +1,9 @@
 # MAE Remote Desktop
 
-MAE Remote Desktop is a modified version of an open-source remote desktop program, version 1.5.4,
+MAE Remote Desktop is a modified version of an open-source remote desktop program, version 1.5.5,
 distributed under the same license (GNU AGPL-3.0, see `LICENCE`).
 
-## Changes from the upstream 1.5.4 source
+## Changes from the upstream 1.5.5 source
 
 - App name `MAERemote`, organisation `com.maesuaisystem`.
 - Default rendezvous/relay server `rd.maesuaisystem.com` with its public key.
@@ -33,3 +33,4 @@ All changes are applied by `apply-branding.py`; source for every released build 
 - Build 11: automatic updates. The installed program checks version.json once a day, downloads the release it names from this repository's GitHub releases with `mae-update.json` + `.sig`, verifies the signature with the MAE update key (the upstream key is not trusted) and the installer's SHA-256 and size, and runs the installer with `--update` while no session is active. Auto update is on by default (Settings > General). The metadata is written by `sign-update.py` at release time; the upstream custom-client staging folder is not used.
 - Build 12 is based on upstream 1.5.4 (fixes include Windows clipboard and privacy-mode crash recovery, close-reason delivery, a missing-service install tip on Windows, rustls 0.23.46). The release shows as 1.5.4-12, also in the main window title bar next to the name ("MAE Remote Desktop 1.5.4-12"). In 1.5.4 a connection borrows its stream, so `CountedStream` holds `&mut Stream`; the traffic report is unchanged. The upstream pull-request workflow `pr-evidence-check.yml` is removed like the other upstream CI workflows.
 - Build 13 (Windows): the tray icon next to the clock also runs when the program is opened straight from the download (no service), so closing the window (X) always hides the program to that icon. The tray menu has Open, Exit (ends the program: the process that owns the hidden main window, found like the runner's single-instance check, then the tray) and, only while the installed service is running, Stop service. Without the service the tooltip is just "MAE Remote".
+- Build 14 is based on upstream 1.5.5 (the portable service IPC server is authenticated before it gets its token on Windows, file-only clipboard mode honoured on Windows, a brief wait for the peer after a rejected connection). The release shows as 1.5.5-14. 1.5.5 moves the close-wait stream check into `peer_close_timeout(&Stream, ..)`, so the counted stream is passed by reference there.

@@ -8,7 +8,7 @@ manage their own computers.
 
 - Website and download: https://remote.maesuaisystem.com
 - Builds and source code of every release: https://remote.maesuaisystem.com/source/ (Windows 10/11, 64-bit) and the
-  `mae-<version>-r<N>` tags in this repository (e.g. `mae-1.5.4-r12`)
+  `mae-<version>-r<N>` tags in this repository (e.g. `mae-1.5.5-r14`)
 - Privacy policy: https://remote.maesuaisystem.com/privacy.html
 - Contact: support@maesuaisystem.com
 
@@ -16,7 +16,7 @@ manage their own computers.
 
 GNU Affero General Public License v3.0, see [`LICENCE`](LICENCE). Every component in the installer is open source.
 
-This program is a modified version of an open-source remote desktop program (currently version 1.5.4) licensed under the
+This program is a modified version of an open-source remote desktop program (currently version 1.5.5) licensed under the
 AGPL-3.0. The modifications are listed in [`MAE-CHANGES.md`](MAE-CHANGES.md).
 
 ## Build
@@ -28,7 +28,7 @@ self-extracting installer `MAERemote-<version>-x86_64.exe`.
 
 - [`apply-branding.py`](apply-branding.py) applies every MAE change to the upstream source
   (`python3 apply-branding.py <source-dir>`); each edit must match exactly once, so upstream changes are caught.
-- [`update-upstream.sh`](update-upstream.sh) builds the whole tree for an upstream tag (`./update-upstream.sh 1.5.4`,
+- [`update-upstream.sh`](update-upstream.sh) builds the whole tree for an upstream tag (`./update-upstream.sh 1.5.5`,
   run from the folder that holds this repository as `rustdesk/`): upstream source + vendored `libs/hbb_common` + the
   two scripts below. Run with the tag the branch is built on, it reproduces the branch exactly.
 - [`sign-update.py`](sign-update.py) writes and verifies the signed update metadata (`mae-update.json` + `.sig`) that

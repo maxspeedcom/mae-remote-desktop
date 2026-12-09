@@ -102,7 +102,7 @@ EDITS = [
 // Because the url is always `https://api.rustdesk.com/version/latest`.''',
      '''// MAE Remote update notice. Bump MAE_BUILD for every release and keep
 // https://remote.maesuaisystem.com/version.json ({"build": N, "version": "<upstream version>-N"}) in step.
-pub const MAE_BUILD: u64 = 13;
+pub const MAE_BUILD: u64 = 14;
 const MAE_VERSION_URL: &str = "https://remote.maesuaisystem.com/version.json";
 
 fn mae_check_update() {
@@ -297,8 +297,8 @@ pub struct Connection<'a> {
      "crate::port_forward_mux::cap_packet_size(self.stream);",
      "crate::port_forward_mux::cap_packet_size(&mut self.stream);"),
     ('src/server/connection.rs',
-     "&& matches!(self.stream, Stream::Tcp(_) | Stream::WebSocket(_));",
-     "&& matches!(*self.stream, Stream::Tcp(_) | Stream::WebSocket(_));"),
+     "peer_close_timeout(conn.stream, is_kcp, manual_disconnect, conn.authorized)",
+     "peer_close_timeout(&conn.stream, is_kcp, manual_disconnect, conn.authorized)"),
     ('src/server/connection.rs',
      """                    conn.file_remove_log_control.on_timer().drain(..).map(|x| conn.send_to_cm(x)).count();
 """,
